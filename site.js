@@ -1262,3 +1262,43 @@
   new MutationObserver(function(){if(!queued){queued=true;requestAnimationFrame(scan);}}).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
   setInterval(scan,500);
 })();
+
+/* ISG: tour form agent title (owner 2026-11-28). "Listing Agent" when the agent on the form lists this property,
+   otherwise "Buyer Agent". Match: the listing's MLS agent id against the team's ids, then Lofty's own flag,
+   then the "Listed by" name (last name plus first name or its first three letters). Also moves email and
+   phone onto one line, and keeps Lofty's pinned desktop tour card aligned and clear of the top bar. */
+(function(){
+  var TEAM_IDS={"alexander dempsey":["ADEMPSEY","LSAADempsey","43455","218725","147043864","113728"],"dave shaffer":["DAVSHA"]};
+  function words(t){return (t||'').toLowerCase().replace(/[^a-z\s'-]/g,' ').split(/\s+/).filter(Boolean);}
+  function nameMatch(name,listed){var n=words(name);if(n.length<2)return false;var w=words(listed),first=n[0],last=n[n.length-1];if(w.indexOf(last)<0)return false;return w.some(function(x){return x===first||(first.length>=3&&x.slice(0,3)===first.slice(0,3));});}
+  function listingInfo(){try{var md=window.$pinia.state._rawValue.page.moduleData;for(var i=0;i<md.length;i++){var d=md[i]&&md[i].data&&md[i].data.listingDetail;if(d&&d.info)return d.info;}}catch(e){}return null;}
+  function roles(){
+    var cards=document.querySelectorAll('.schedule-agent-info');if(!cards.length)return;
+    var info=listingInfo(),lb=document.querySelector('.mls-provided');
+    var listed=(info&&info.agentName)||(lb?lb.textContent.replace(/^\s*Listed by\s*/i,''):'');
+    var lid=info&&info.agentId?String(info.agentId):'';
+    if(!listed&&!lid)return;
+    cards.forEach(function(a){
+      var nm=a.querySelector('.agent-name');if(!nm)return;
+      var key=words(nm.textContent).join(' ');
+      var lister=(info&&info.listingAgentYN===true)||(lid&&(TEAM_IDS[key]||[]).indexOf(lid)>-1)||nameMatch(nm.textContent,listed);
+      var label=lister?'Listing Agent':'Buyer Agent';
+      var role=a.previousElementSibling;
+      if(!role||!role.classList.contains('isg-agent-role')){role=document.createElement('p');role.className='isg-agent-role';a.parentNode.insertBefore(role,a);}
+      if(role.textContent!==label)role.textContent=label;
+      var em=a.querySelector('a.email'),ph=a.querySelector('a.phone'),box=a.querySelector('.info');
+      if(em&&em.textContent!=='Email')em.textContent='Email';
+      if(em&&ph&&box){var row=box.querySelector('.isg-agent-contact');if(!row){row=document.createElement('div');row.className='isg-agent-contact';box.appendChild(row);}if(em.parentNode!==row){row.appendChild(em);row.appendChild(ph);}}
+    });
+  }
+  function pin(){
+    var c=document.querySelector('.detail-info-right');if(!c||!c.parentElement)return;
+    var root=document.documentElement,p=c.parentElement.getBoundingClientRect(),b=0;
+    root.style.setProperty('--isg-card-left',(p.right-c.offsetWidth)+'px');
+    document.querySelectorAll('.fixed-banner.fixed').forEach(function(bar){var r=bar.getBoundingClientRect();if(r.height&&r.top<=1&&r.bottom>b)b=r.bottom;});
+    root.style.setProperty('--isg-card-top',Math.max(100,Math.round(b+16))+'px');
+  }
+  function tick(){roles();pin();}
+  addEventListener('resize',pin);addEventListener('scroll',pin,{passive:true});
+  setInterval(tick,300);document.addEventListener('DOMContentLoaded',tick);tick();
+})();
