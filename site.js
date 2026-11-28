@@ -1420,3 +1420,22 @@
   addEventListener('resize',pin);addEventListener('scroll',pin,{passive:true});
   setInterval(tick,150);document.addEventListener('DOMContentLoaded',tick);tick();
 })();
+
+/* ISG: the Listing Status chip names the buttons the visitor chose (Active, Coming Soon, Under
+   Contract), not every MLS value behind them (owner 2026-11-28) */
+(function(){
+  var FAM={'active':'Active','back on market':'Active','back+on+market':'Active','reactivated':'Active','price changed':'Active','offer show':'Active','offer bump':'Active',
+    'coming soon':'Coming Soon','coming+soon':'Coming Soon',
+    'active under contract':'Under Contract','contingent':'Under Contract','pending':'Under Contract',
+    'sold':'Sold','[sold]':'Sold','hold':'Hold'};
+  var ORDER=['Active','Coming Soon','Under Contract','Sold','Hold'];
+  function fix(){
+    document.querySelectorAll('.ai-tag-item-text').forEach(function(t){
+      var s=t.textContent,m=s.match(/^\s*Listing Status:\s*(.*)$/);if(!m)return;
+      var got={},other=[];m[1].split(/\s*,\s*/).forEach(function(v){var f=FAM[v.toLowerCase()];if(f)got[f]=1;else if(v)other.push(v);});
+      var out='Listing Status: '+ORDER.filter(function(f){return got[f];}).concat(other).join(', ');
+      if(s!==out){t.textContent=out;t.title=out;}
+    });
+  }
+  setInterval(fix,150);
+})();
