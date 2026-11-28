@@ -1109,19 +1109,40 @@
   setInterval(tick, 1000);
 })();
 
-/* ISG: Request a Tour date strip (phones). Snapping strip; the centre day is the selected date, full size and navy; neighbours keep all their text at a slightly smaller scale. */
+/* ISG: Request a Tour date strip (phones) and booking rules (all screens).
+   Strip: the centre day is the selected date, full size and navy; neighbours
+   keep all their text at a slightly smaller scale.
+   Rules (owner 2026-11-28): the form opens on the first day two or more days
+   out, never today; picking today or tomorrow shows a red short-notice line;
+   a future day starts at 10:00AM instead of Lofty's 12:00AM. */
 (function(){
   var TILE=80, PITCH=88, STEP=PITCH, MIN=0.86;
+  var MONTHS={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+  var NOTE="Short notice: we will do our best, but many listings need a day or more to approve a showing.";
   function ease(t){return 1-Math.pow(1-t,3);}
   function closeness(d){d=Math.abs(d);return d>=1?0:(1+Math.cos(Math.PI*d))/2;}
-  function init(sw){
+  /* days from today for a date tile ("Sat 28 Nov") */
+  function daysOut(s){
+    var day=s.querySelector('.date-day'), mon=s.querySelector('.month');
+    if(!day||!mon)return null;
+    var m=MONTHS[mon.textContent.trim().slice(0,3).toLowerCase()], d=parseInt(day.textContent,10);
+    if(m==null||!d)return null;
+    var now=new Date(), t=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    var x=new Date(now.getFullYear(),m,d);
+    if(x<t-1000*86400*31)x=new Date(now.getFullYear()+1,m,d);
+    return Math.round((x-t)/86400000);
+  }
+  function firstAllowed(slides){
+    for(var i=0;i<slides.length;i++){var n=daysOut(slides[i]);if(n!=null&&n>=2)return i;}
+    return 0;
+  }
+  function init(sw,start){
     if(!sw||sw.__isgWheel)return; var el=sw.el, wrap=sw.wrapperEl;
     var slides=[].slice.call(wrap.querySelectorAll('.swiper-slide'));
     if(!slides.length)return;
     sw.__isgWheel=true; sw.allowTouchMove=false; sw.params.allowTouchMove=false;
     el.classList.add('isg-wheel');
-    var sel=slides.findIndex(function(s){return s.classList.contains('selected')}); if(sel<0)sel=0;
-    var p=sel, anim=null;
+    var p=start, anim=null;
     function render(){
       var C=el.clientWidth/2;
       slides.forEach(function(s,i){
@@ -1177,12 +1198,57 @@
     ['update','resize','setTranslate','slideChange','transitionEnd'].forEach(function(ev){sw.on(ev,function(){requestAnimationFrame(render);});});
     render();
   }
-  function scan(){
-    if(!document.body.classList.contains('mobile'))return;
-    var h=document.querySelector('.request-tour-pop .schedule-title>span:first-child');
-    if(h&&h.textContent.trim()==='REQUEST A TOUR')h.textContent='Request a Tour';
-    var c=document.querySelector('.request-tour-pop .booking-date-content');
-    if(c&&c.swiper&&c.offsetWidth)init(c.swiper);
+  /* set Lofty's start time without showing its picker */
+  function setStart(box,label){
+    var s=box.querySelector('.start-time'); if(!s||s.__isgBusy)return;
+    var cur=s.querySelector('.label'); if(!cur||cur.textContent.trim()===label)return;
+    s.__isgBusy=true; document.documentElement.classList.add('isg-silent');
+    s.querySelector('.select-display').click();
+    setTimeout(function(){
+      var li=[].filter.call(s.querySelectorAll('.modal-options li'),function(l){return l.textContent.trim()===label;})[0];
+      if(li)li.click();
+      else{var x=s.querySelector('.modal-header .icon-close');if(x)x.click();}
+      setTimeout(function(){document.documentElement.classList.remove('isg-silent');s.__isgBusy=false;},50);
+    },0);
   }
+  function rules(box){
+    var slides=[].slice.call(box.querySelectorAll('.booking-date-content .swiper-slide'));
+    if(!slides.length)return;
+    var sel=slides.filter(function(s){return s.classList.contains('selected');})[0];
+    if(!box.__isgDefault){
+      box.__isgDefault=true;
+      var a=firstAllowed(slides);
+      if(sel&&slides.indexOf(sel)<a){box.__isgStart=a;slides[a].click();return;}
+    }
+    var n=sel?daysOut(sel):null;
+    var wrapEl=box.querySelector('.booking-date-wrap');
+    var note=box.querySelector('.isg-short-notice');
+    if(wrapEl&&!note){note=document.createElement('p');note.className='isg-short-notice';note.textContent=NOTE;wrapEl.parentNode.insertBefore(note,wrapEl.nextSibling);}
+    if(note){var show=n!=null&&n<=1;if(note.classList.contains('on')!==show)note.classList.toggle('on',show);}
+    var lab=box.querySelector('.start-time .label');
+    if(n!=null&&n>=1&&lab&&lab.textContent.trim()==='12:00AM')setStart(box,'10:00AM');
+  }
+  var queued=false;
+  function scan(){
+    queued=false;
+    var mobile=document.body.classList.contains('mobile');
+    if(mobile){
+      var h=document.querySelector('.request-tour-pop .schedule-title>span:first-child');
+      if(h&&!h.hasAttribute('data-isg')){if(h.textContent.trim()==='REQUEST A TOUR')h.textContent='Request a Tour';h.setAttribute('data-isg','');}
+    }
+    document.querySelectorAll('.detail-schedule-container').forEach(function(box){
+      if(!box.offsetWidth)return;
+      rules(box);
+      if(!mobile||!box.closest('.request-tour-pop'))return;
+      var c=box.querySelector('.booking-date-content');
+      if(c&&c.swiper&&c.offsetWidth&&!c.swiper.__isgWheel){
+        var sl=[].slice.call(c.querySelectorAll('.swiper-slide'));
+        var i=box.__isgStart!=null?box.__isgStart:sl.findIndex(function(s){return s.classList.contains('selected');});
+        init(c.swiper,i<0?0:i);
+      }
+    });
+  }
+  /* run as soon as Lofty draws the popup, so its own layout never shows */
+  new MutationObserver(function(){if(!queued){queued=true;requestAnimationFrame(scan);}}).observe(document.documentElement,{childList:true,subtree:true});
   setInterval(scan,500);
 })();
