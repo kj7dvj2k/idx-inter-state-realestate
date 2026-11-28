@@ -1346,7 +1346,77 @@
       else if(!sm.hasAttribute('data-isg-wait'))sm.setAttribute('data-isg-wait','1');
     });
   }
-  function tick(){roles();pin();ready();}
+  /* Sold pages (owner 2026-11-28): "Listing Agent" and "Selling Agent", never "Listed by", which
+     implies the listing agent did not sell it (in Wisconsin the listing agent can also be the
+     selling agent without being the buyer's agent). Selling agent, first that applies:
+       1. our own sale: the address and close date are in our-sales.json (built from eXp and FUB
+          closings, refreshed weekly; wins over anything the MLS says, e.g. a sale the MLS logged as "Nonmember");
+       2. the name the MLS sends (Lake Superior Area, Greater Northwoods);
+       3. the listing agent, when the selling id is the listing agent's (Northwest Wisconsin
+          sends an id only);
+       4. one of our MLS ids.
+     A "Nonmember" selling agent, or none of the above, leaves the line off. All-caps MLS names
+     are re-cased with the ISG proper-case table (names section). */
+  var TEAM_NAMES={"alexander dempsey":["Alexander J Dempsey","eXp Realty, LLC- WI"],"dave shaffer":["Dave Shaffer","eXp Realty, LLC- WI"],"giselle smith":["Giselle Smith","eXp Realty, LLC- WI"]};
+  var OUR_CODES={a:"alexander dempsey",d:"dave shaffer",g:"giselle smith"};
+  var OUR_SALES=null;
+  (function(){try{fetch('https://cdn.jsdelivr.net/gh/kj7dvj2k/idx-inter-state-realestate@main/our-sales.json').then(function(r){return r.ok?r.json():{};}).then(function(j){OUR_SALES=j||{};}).catch(function(){OUR_SALES={};});}catch(e){OUR_SALES={};}})();
+  var SUF={street:'st',avenue:'ave',road:'rd',drive:'dr',lane:'ln',court:'ct',highway:'hwy',county:'cty',cth:'cty',co:'cty'};
+  var DIRS={n:1,s:1,e:1,w:1,ne:1,nw:1,se:1,sw:1,north:1,south:1,east:1,west:1};
+  function saleKey(street,city){
+    var t=String(street||'').toLowerCase().replace(/-/g,' ').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
+    if(!t.length)return null;var m=t[0].match(/^([a-z]?)(\d+)([a-z]?)$/);
+    if(!m||t[0].indexOf('x')>-1||/^0+$/.test(m[2]))return null;
+    var rest=t.slice(1).filter(function(w){return !DIRS[w];});if(!rest.length)return null;
+    return m[2]+'|'+(SUF[rest[0]]||rest[0])+'|'+String(city||'').toLowerCase().trim();
+  }
+  /* names section of the proper-case table (ISG Supervisor/Authoritative/context/proper-case.team.json) */
+  var NC_EXACT={'EXP':'eXp','RE/MAX':'RE/MAX'};
+  var NC_UPPER=' LLC LLP RE CLC JWP LOL WI US PO II III IV VI VII VIII IX XI XII ';
+  var NC_LOWER=' AND OF ';
+  function ncWord(w,first){
+    var m=w.match(/^([^A-Za-z0-9]*)(.*?)([^A-Za-z0-9/]*)$/),pre=m[1],core=m[2],post=m[3];if(!core)return w;
+    var U=core.toUpperCase(),out;
+    if(NC_EXACT[U])out=NC_EXACT[U];
+    else if(NC_UPPER.indexOf(' '+U+' ')>-1)out=U;
+    else if(!first&&NC_LOWER.indexOf(' '+U+' ')>-1)out=U.toLowerCase();
+    else if(U.length===1)out=U;
+    else if(/\d/.test(U))out=U;
+    else out=U.split('-').map(function(p){
+      if(p.length>3&&p.slice(0,2)==='MC')return 'Mc'+p[2]+p.slice(3).toLowerCase();
+      return p.split("'").map(function(q,i){if(!q)return q;if(i>0&&q==='S')return 's';return q[0]+q.slice(1).toLowerCase();}).join("'");
+    }).join('-');
+    return pre+out+post;
+  }
+  function nameCase(s){s=String(s||'').trim();if(!s||s!==s.toUpperCase())return s.replace(/\bEXP\b|\bExp(?= Realty)/g,'eXp');return s.split(/\s+/).map(function(w,i){return ncWord(w,i===0);}).join(' ');}
+  function nonMember(n,o){return /non.?member|^non non/i.test(String(n||''))||/non.?member/i.test(String(o||''));}
+  function soldInfo(){try{var md=window.$pinia.state._rawValue.page.moduleData;for(var i=0;i<md.length;i++){var d=md[i]&&md[i].data&&md[i].data.listingDetail;if(d&&d.info&&('sellingAgentId' in d.info||d.info.agentName))return d.info;}}catch(e){}return null;}
+  function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML;}
+  function agLine(label,name,office){return '<span class="isg-ag-line">'+label+': '+esc(nameCase(name))+(office?'<span class="isg-dot">•</span>'+esc(nameCase(office)):'')+'</span>';}
+  function soldAgents(){
+    if(!document.body.classList.contains('listing-detail-sold')||OUR_SALES===null)return;
+    var info=soldInfo();
+    document.querySelectorAll('.md-sold-detail .mls-provided').forEach(function(p){
+      if(p.closest('.isg-provided'))return; // the phone copy follows the original
+      var raw=p.textContent.replace(/\s+/g,' ').trim();
+      if(!raw||p.querySelector('.isg-ag-line'))return;
+      var m=raw.match(/Bought with\s*(.+)$/i);if(m)raw=raw.slice(0,m.index).trim();
+      var parts=raw.replace(/^Listed by\s*/i,'').split(/\s*•\s*/);
+      var lname=(info&&info.agentName)||parts[0],loff=(info&&info.agentOrganizationName)||parts[1]||'';
+      var html=agLine('Listing Agent',lname,loff);
+      var sid=info&&info.sellingAgentId?String(info.sellingAgentId):'',lid=info&&info.agentId?String(info.agentId):'';
+      var sell=null,k=info&&saleKey(info.streetAddress||info.address,info.city),ours=k&&OUR_SALES[k];
+      /* same address and a close date within 45 days of ours, so an older sale of ours at that address never claims a later one */
+      if(ours&&ours[1]&&info.soldDate&&Math.abs(Date.parse(ours[1])-info.soldDate)>45*864e5)ours=null;
+      if(ours&&TEAM_NAMES[OUR_CODES[ours[0]]])sell=TEAM_NAMES[OUR_CODES[ours[0]]];
+      if(!sell&&info&&info.sellingAgentName&&!nonMember(info.sellingAgentName,info.sellingAgentOrgName))sell=[info.sellingAgentName,info.sellingAgentOrgName||''];
+      if(!sell&&sid&&lid&&sid.toLowerCase()===lid.toLowerCase())sell=[lname,loff];
+      if(!sell&&sid)for(var t in TEAM_IDS){if(TEAM_IDS[t].indexOf(sid)>-1&&TEAM_NAMES[t]){sell=TEAM_NAMES[t];break;}}
+      if(sell)html+=agLine('Selling Agent',sell[0],sell[1]);
+      p.innerHTML=html;
+    });
+  }
+  function tick(){roles();pin();ready();soldAgents();}
   addEventListener('resize',pin);addEventListener('scroll',pin,{passive:true});
   setInterval(tick,150);document.addEventListener('DOMContentLoaded',tick);tick();
 })();
