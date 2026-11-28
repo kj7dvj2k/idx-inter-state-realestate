@@ -3140,3 +3140,15 @@ iframe[src*="/maps?"]:not([data-isg-shown]){opacity:0;animation:isgShowO 0s 6s f
 iframe[src*="/maps?"][data-isg-shown]{animation:isgFadeIn .3s ease}
 .site-map.here-map:not([data-isg-wait="0"]) .map-box{opacity:0;animation:isgShowO 0s 7s forwards}
 .site-map.here-map[data-isg-wait="0"] .map-box{animation:isgFadeIn .3s ease}
+
+/* ISG: sold pages name a Listing Agent and, when known, a Selling Agent, one per line, with room
+   before the Sold tag (owner 2026-11-28) */
+.isg-ag-line{display:block}
+.isg-ag-line+.isg-ag-line{margin-top:6px}
+.listing-detail-sold .md-sold-detail .mls-provided:not(:has(.isg-ag-line)){visibility:hidden;animation:isgShowV 0s 2s forwards}
+/* ISG: one header rhythm on active and sold listing pages, desktop (owner 2026-11-28): photos, 40px,
+   agent line(s), 20px, status tag, 12px, address */
+body:not(.mobile).listing-detail .detail-info-left > .mls-provided-container .mls-provided{margin-bottom:11px!important}
+body:not(.mobile).listing-detail-sold .md-sold-detail .mg-container.detail-box{padding-top:0!important}
+body:not(.mobile).listing-detail-sold .md-sold-detail .detail-info > .mls-provided-container{margin-bottom:20px!important}
+body:not(.mobile).listing-detail-sold .md-sold-detail .count-sold-date .sold-date{margin-bottom:12px!important}
