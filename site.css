@@ -3100,3 +3100,9 @@ body.mobile .request-tour-pop .isg-wheel .swiper-slide>*{width:auto!important;ma
 body.mobile .request-tour-pop .isg-wheel .swiper-slide{width:80px!important}
 /* Card price: "Reduced $6K" beside the price, as on the northernwi.realestate cards (2026-11-28) */
 .house-price .isg-drop{display:inline-block;margin-left:10px;vertical-align:middle;padding:3px 7px;background:#eeeeee;font:500 11px/1.2 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#111}
+/* Request a Tour: no flash of Lofty's layout before the strip is ready; short-notice line (2026-11-28) */
+body.mobile .request-tour-pop .booking-date-content:not(.isg-wheel){visibility:hidden!important}
+body.mobile .request-tour-pop .schedule-title>span:first-child:not([data-isg]){visibility:hidden!important}
+html.isg-silent .start-time .modal-overlay{display:none!important}
+.isg-short-notice{display:none;margin:-6px 0 14px;color:#c62828;font-size:13px;line-height:1.4;font-weight:500}
+.isg-short-notice.on{display:block}
