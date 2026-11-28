@@ -3106,3 +3106,7 @@ body.mobile .request-tour-pop .schedule-title>span:first-child:not([data-isg]){v
 html.isg-silent .start-time .modal-overlay{display:none!important}
 .isg-short-notice{display:none;margin:-6px 0 14px;color:#c62828;font-size:13px;line-height:1.4;font-weight:500}
 .isg-short-notice.on{display:block}
+/* Short-notice line as a red box with a clock icon (2026-11-28) */
+.isg-short-notice{margin:-6px 0 16px!important;padding:8px 12px!important;background:#c62828!important;color:#fff!important}
+.isg-short-notice.on{display:flex!important;align-items:center;gap:10px}
+.isg-short-notice::before{content:"";flex:0 0 20px;height:20px;background:#fff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M12 6.5V12l3.5 2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M12 6.5V12l3.5 2'/%3E%3C/svg%3E") center/contain no-repeat}
