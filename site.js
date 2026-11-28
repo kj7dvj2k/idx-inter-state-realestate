@@ -558,9 +558,12 @@
         var u = new URL(f.src, location.href);
         if (u.searchParams.get("output") === "embed" && !u.searchParams.get("t")) {
           u.searchParams.set("t", "h");
+          //     Hidden (site.css) until the satellite view has loaded, so the
+          //     road map never shows first (owner 2026-11-28).
+          f.addEventListener("load", function () { f.setAttribute("data-isg-shown", "1"); });
           f.src = u.toString();
-        }
-      } catch (e) {}
+        } else f.setAttribute("data-isg-shown", "1");
+      } catch (e) { f.setAttribute("data-isg-shown", "1"); }
     });
 
     // 11. Search results for one Wisconsin town, county or ZIP: a button
@@ -1323,7 +1326,27 @@
     document.querySelectorAll('.fixed-banner.fixed').forEach(function(bar){var r=bar.getBoundingClientRect();if(r.height&&r.top<=1&&r.bottom>b)b=r.bottom;});
     root.style.setProperty('--isg-card-top',Math.max(100,Math.round(b+16))+'px');
   }
-  function tick(){roles();pin();}
+  /* No visible build-up (owner 2026-11-28): the desktop tour card stays blank at its
+     final height until Lofty has drawn the dates and the agent title is in, and a
+     search map stays hidden until it is on satellite. site.css holds both hidden
+     and reveals them anyway after a few seconds. */
+  function ready(){
+    document.querySelectorAll('.detail-info-right .detail-schedule-container:not([data-isg-ready])').forEach(function(b){
+      var t0=b.__isgT0||(b.__isgT0=Date.now()),age=Date.now()-t0;
+      var ag=b.querySelector('.schedule-agent-info');
+      var roleOk=!ag||(ag.previousElementSibling&&ag.previousElementSibling.classList.contains('isg-agent-role'));
+      if((b.querySelector('.swiper-slide.date')&&roleOk&&(b.__isgStart||age>1500))||age>3000)b.setAttribute('data-isg-ready','1');
+    });
+    document.querySelectorAll('.site-map.here-map').forEach(function(sm){
+      var t0=sm.__isgT0||(sm.__isgT0=Date.now()),now=Date.now(),b=sm.querySelector('.map-type');
+      var done=b&&(b.hasAttribute('data-isg-sat')||!b.classList.contains('hybrid'));
+      if(done&&!sm.__isgShowAt)sm.__isgShowAt=now+500;
+      var show=(sm.__isgShowAt&&now>=sm.__isgShowAt)||now-t0>6000;
+      if(show){if(sm.getAttribute('data-isg-wait')!=='0')sm.setAttribute('data-isg-wait','0');}
+      else if(!sm.hasAttribute('data-isg-wait'))sm.setAttribute('data-isg-wait','1');
+    });
+  }
+  function tick(){roles();pin();ready();}
   addEventListener('resize',pin);addEventListener('scroll',pin,{passive:true});
-  setInterval(tick,300);document.addEventListener('DOMContentLoaded',tick);tick();
+  setInterval(tick,150);document.addEventListener('DOMContentLoaded',tick);tick();
 })();
