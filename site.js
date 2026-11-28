@@ -1112,13 +1112,13 @@
 /* ISG: Request a Tour date strip (phones) and booking rules (all screens).
    Strip: the centre day is the selected date, full size and navy; neighbours
    keep all their text at a slightly smaller scale.
-   Rules (owner 2026-11-28): the form opens on the first day two or more days
-   out, never today; a tour under 24 hours away shows a red short-notice line;
+   Rules (owner 2026-11-28): the form opens three days out, so the strip sits
+   balanced with days on both sides, never today; a tour under 24 hours away shows a red short-notice line;
    a future day starts at 10:00AM instead of Lofty's 12:00AM. */
 (function(){
   var TILE=80, PITCH=88, STEP=PITCH, MIN=0.86;
   var MONTHS={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
-  var NOTE="Short notice: we will do our best, but many listings need a day or more to approve a showing.";
+  var NOTE="Short notice: we will do our best, but many listings need extra time to approve a showing.";
   function ease(t){return 1-Math.pow(1-t,3);}
   function closeness(d){d=Math.abs(d);return d>=1?0:(1+Math.cos(Math.PI*d))/2;}
   /* days from today for a date tile ("Sat 28 Nov") */
@@ -1141,7 +1141,7 @@
     return (t-now)/3600000;
   }
   function firstAllowed(slides){
-    for(var i=0;i<slides.length;i++){var n=daysOut(slides[i]);if(n!=null&&n>=2)return i;}
+    for(var i=0;i<slides.length;i++){var n=daysOut(slides[i]);if(n!=null&&n>=3)return i;}
     return 0;
   }
   function init(sw,start){
