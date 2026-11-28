@@ -3125,3 +3125,18 @@ html.isg-silent .start-time .modal-overlay{display:none!important}
 .isg-agent-contact a.email::after{content:"\00B7";margin:0 8px;color:#999;display:inline-block}
 /* ISG: Lofty pins the desktop tour card once; site.js keeps it aligned after a resize and below the top bar */
 .detail-info-right[style*="fixed"]{left:var(--isg-card-left,auto)!important;top:var(--isg-card-top,100px)!important}
+
+/* ISG: no visible build-up (owner 2026-11-28). The desktop tour card holds its final height with its
+   contents hidden until site.js marks it ready; Google map frames stay hidden until the satellite view
+   has loaded; a search map stays hidden until it is on satellite. Each reveals by itself after a few
+   seconds if site.js never marks it. */
+@keyframes isgShowV{to{visibility:visible}}
+@keyframes isgShowO{to{opacity:1}}
+@keyframes isgFadeIn{from{opacity:0}to{opacity:1}}
+body:not(.mobile) .detail-info-right .detail-schedule-container:not([data-isg-ready]){min-height:457px}
+body:not(.mobile) .detail-info-right .detail-schedule-container:not([data-isg-ready])>*{visibility:hidden;animation:isgShowV 0s 3.5s forwards}
+.detail-info-right .detail-schedule-container[data-isg-ready]>*{animation:isgFadeIn .2s ease}
+iframe[src*="/maps?"]:not([data-isg-shown]){opacity:0;animation:isgShowO 0s 6s forwards}
+iframe[src*="/maps?"][data-isg-shown]{animation:isgFadeIn .3s ease}
+.site-map.here-map:not([data-isg-wait="0"]) .map-box{opacity:0;animation:isgShowO 0s 7s forwards}
+.site-map.here-map[data-isg-wait="0"] .map-box{animation:isgFadeIn .3s ease}
