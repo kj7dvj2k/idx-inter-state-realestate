@@ -500,10 +500,27 @@
     // 21. Every map opens on the satellite view (owner 2026-11-22). Lofty's
     //     map-type button reads "hybrid" while the road map shows; it is
     //     pressed once per map, so a visitor can switch back.
+    //     Lofty's search maps are HERE maps (Nov 2026); switched before they
+    //     finish drawing they stay blank, so wait for the markers (or 4s) and
+    //     give the map a moment more before pressing.
     document.querySelectorAll(".map-type.hybrid:not([data-isg-sat])").forEach(function (b) {
+      var now = Date.now();
+      if (!b.__isgSeen) { b.__isgSeen = now; return; }
+      var host = b.closest(".site-map, .map-result-container, .md-search") || document;
+      var drawn = host.querySelector(".map-marker, .marker-dom");
+      if (now - b.__isgSeen < (drawn ? 1200 : 4000)) return;
       b.setAttribute("data-isg-sat", "1");
       b.click();
     });
+    //     The HERE map in Mixed view has wheel zoom switched off until Ctrl is
+    //     held; switch it on for the search pages' maps.
+    if (/^\/(sold-)?listing\/?$/.test(location.pathname) && window.H && H.mapevents && H.mapevents.Behavior) {
+      document.querySelectorAll(".md-search .map-box").forEach(function (bx) {
+        var c = bx.__vueParentComponent, F = H.mapevents.Behavior.Feature, o = null;
+        [c && c.setupState, c && c.data, c && c.ctx].forEach(function (x) { try { if (!o && x && x.behavior && x.behavior.isEnabled) o = x.behavior; } catch (e) {} });
+        if (o && F && !o.isEnabled(F.WHEEL_ZOOM)) o.enable(F.WHEEL_ZOOM);
+      });
+    }
     //     Search page maps (/listing, /sold-listing): the scroll wheel zooms without
     //     holding Ctrl (owner 2026-11-22). Lofty's map only zooms on a
     //     Ctrl+wheel, so a plain wheel over it is passed on with Ctrl set.
@@ -522,7 +539,10 @@
           clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY,
           deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, ctrlKey: true });
         w.__isg = 1;
-        e.target.dispatchEvent(w);
+        // HERE maps only zoom on a wheel aimed at their own canvas, not at a
+        // price marker over it.
+        var cv = e.target.closest(".map-box").querySelectorAll("canvas");
+        (cv.length ? cv[cv.length - 1] : e.target).dispatchEvent(w);
       }, { capture: true, passive: false });
     }
     //     Listing pages embed a Google map in an iframe (/maps?...&output=embed);
