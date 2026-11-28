@@ -512,15 +512,6 @@
       b.setAttribute("data-isg-sat", "1");
       b.click();
     });
-    //     The HERE map in Mixed view has wheel zoom switched off until Ctrl is
-    //     held; switch it on for the search pages' maps.
-    if (/^\/(sold-)?listing\/?$/.test(location.pathname) && window.H && H.mapevents && H.mapevents.Behavior) {
-      document.querySelectorAll(".md-search .map-box").forEach(function (bx) {
-        var c = bx.__vueParentComponent, F = H.mapevents.Behavior.Feature, o = null;
-        [c && c.setupState, c && c.data, c && c.ctx].forEach(function (x) { try { if (!o && x && x.behavior && x.behavior.isEnabled) o = x.behavior; } catch (e) {} });
-        if (o && F && !o.isEnabled(F.WHEEL_ZOOM)) o.enable(F.WHEEL_ZOOM);
-      });
-    }
     //     Search page maps (/listing, /sold-listing): the scroll wheel zooms without
     //     holding Ctrl (owner 2026-11-22). Lofty's map only zooms on a
     //     Ctrl+wheel, so a plain wheel over it is passed on with Ctrl set.
@@ -535,6 +526,20 @@
         if (!/^\/(sold-)?listing\/?$/.test(location.pathname)) return;
         e.preventDefault();
         e.stopImmediatePropagation();
+        //     Lofty's search maps are HERE maps (Nov 2026), which ignore a
+        //     relayed wheel: zoom them directly, about the pointer.
+        var bx = e.target.closest(".map-box"), vc = bx.__vueParentComponent, hm = null;
+        [vc && vc.setupState, vc && vc.data, vc && vc.ctx].forEach(function (x) { try { if (!hm && x && x.map && x.map.getZoom && x.map.screenToGeo) hm = x.map; } catch (_) {} });
+        if (hm) {
+          var r = hm.getElement().getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+          var d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+          var z = hm.getZoom(), z2 = Math.max(2, Math.min(20, z - Math.max(-1, Math.min(1, d * 0.005))));
+          var g = hm.screenToGeo(px, py);
+          hm.setZoom(z2, false);
+          var s = hm.geoToScreen(g);
+          hm.setCenter(hm.screenToGeo(r.width / 2 + (s.x - px), r.height / 2 + (s.y - py)), false);
+          return;
+        }
         var w = new WheelEvent("wheel", { bubbles: true, cancelable: true,
           clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY,
           deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, ctrlKey: true });
