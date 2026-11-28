@@ -1113,7 +1113,7 @@
    Strip: the centre day is the selected date, full size and navy; neighbours
    keep all their text at a slightly smaller scale.
    Rules (owner 2026-11-28): the form opens on the first day two or more days
-   out, never today; picking today or tomorrow shows a red short-notice line;
+   out, never today; a tour under 24 hours away shows a red short-notice line;
    a future day starts at 10:00AM instead of Lofty's 12:00AM. */
 (function(){
   var TILE=80, PITCH=88, STEP=PITCH, MIN=0.86;
@@ -1131,6 +1131,14 @@
     var x=new Date(now.getFullYear(),m,d);
     if(x<t-1000*86400*31)x=new Date(now.getFullYear()+1,m,d);
     return Math.round((x-t)/86400000);
+  }
+  /* hours from now to the tile date at a start time like "9:00AM" */
+  function hoursOut(n,label){
+    var m=/^(\d{1,2}):(\d{2})(AM|PM)$/i.exec((label||"").trim());
+    if(n==null||!m)return null;
+    var h=Number(m[1])%12+(m[3].toUpperCase()==="PM"?12:0), now=new Date();
+    var t=new Date(now.getFullYear(),now.getMonth(),now.getDate()+n,h,Number(m[2]));
+    return (t-now)/3600000;
   }
   function firstAllowed(slides){
     for(var i=0;i<slides.length;i++){var n=daysOut(slides[i]);if(n!=null&&n>=2)return i;}
@@ -1224,8 +1232,10 @@
     var wrapEl=box.querySelector('.booking-date-wrap');
     var note=box.querySelector('.isg-short-notice');
     if(wrapEl&&!note){note=document.createElement('p');note.className='isg-short-notice';note.textContent=NOTE;wrapEl.parentNode.insertBefore(note,wrapEl.nextSibling);}
-    if(note){var show=n!=null&&n<=1;if(note.classList.contains('on')!==show)note.classList.toggle('on',show);}
     var lab=box.querySelector('.start-time .label');
+    /* under 24 hours away; with no time picker (desktop card), today and tomorrow count */
+    var hrs=lab?hoursOut(n,lab.textContent):null;
+    if(note){var show=hrs!=null?hrs<24:(n!=null&&n<=1);if(note.classList.contains('on')!==show)note.classList.toggle('on',show);}
     if(n!=null&&n>=1&&lab&&lab.textContent.trim()==='12:00AM')setStart(box,'10:00AM');
   }
   var queued=false;
@@ -1249,6 +1259,6 @@
     });
   }
   /* run as soon as Lofty draws the popup, so its own layout never shows */
-  new MutationObserver(function(){if(!queued){queued=true;requestAnimationFrame(scan);}}).observe(document.documentElement,{childList:true,subtree:true});
+  new MutationObserver(function(){if(!queued){queued=true;requestAnimationFrame(scan);}}).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
   setInterval(scan,500);
 })();
